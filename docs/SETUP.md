@@ -47,7 +47,7 @@ The add-in looks for updates at `https://cad.team5919.org/` unless told otherwis
 
 ### 5. Publish a version
 
-On `https://cad.yourteam.org/admin` → **Add-in** → **Upload manually**: choose the team installer, paste the SHA-256 that `Build-Installer.ps1` printed, and click **Publish**. Within an hour every copy with the update code offers it.
+On `https://cad.yourteam.org/admin` → **Add-in** → **Upload**: choose the team installer, paste the SHA-256 that `Build-Installer.ps1` printed, and click **Publish**. Within an hour every copy with the update code offers it.
 
 ## Updating the server
 

@@ -31,7 +31,7 @@ Nothing to sign in to, and no server to run. (Before 2.0 CAD Hub also shared the
 
 **The team's installer** has two things built in that the public source doesn't: your **Onshape API key** (so FRCDesignLib works) and an **update code** (so updates install by themselves). Build it yourself and hand it to your team; never post it publicly. How: [docs/DEVELOPING.md](docs/DEVELOPING.md#the-teams-installer-onshape-key-and-update-code).
 
-**Releasing a new version:** bump `<Version>` in `src/JocoRobos.Cad/JocoRobos.Cad.csproj`, commit, build the team installer (`.\scripts\Build-Installer.ps1`), and publish it on your server's mentor page (**Add-in → Upload manually** with the SHA-256 the script printed → **Publish**). Every copy with the update code is offered it within an hour.
+**Releasing a new version:** bump `<Version>` in `src/JocoRobos.Cad/JocoRobos.Cad.csproj`, commit, build the team installer (`.\scripts\Build-Installer.ps1`), and publish it on your server's mentor page (**Add-in → Upload** with the SHA-256 the script printed → **Publish**). Every copy with the update code is offered it within an hour.
 
 **Updates need a server.** Team 5919's is `cad.team5919.org` (a Steam Deck). It's the `server/` folder in this repository: [docs/SETUP.md](docs/SETUP.md) sets one up. 2.0 only uses its `team-updates/` folder (behind the update code) and the mentor page's Add-in tab. Without a server, hand out each new installer yourself.
 
@@ -40,7 +40,7 @@ Nothing to sign in to, and no server to run. (Before 2.0 CAD Hub also shared the
 2.0 removed everything about sharing the robot: Open Robot, Edit, Submit, Update, locks, the bell, Robot Files, the Submit window, recovery copies, Parts List, Where Used, File History, sign-in, and the team Library. What's left works on each computer by itself.
 
 - **Files from 1.x stay where they were.** The robot copy in `C:\JOCO-ROBOS` is untouched, but its files are read-only (that's how 1.x locked them). To keep working on them, copy the folder somewhere else and clear Read-only (right-click the folder → Properties), or open a file and **File → Save As**.
-- **Locks held when someone updated stay on the server** until a mentor releases them on the mentor page (Locks tab). Nobody needs them any more, so this only matters if you keep using 1.x.
+- **The server no longer keeps the robot.** Once it's updated, 1.x can't open, Submit or lock anything, so Submit unsubmitted 1.x work before then. The old repositories stay on the server's disk (a mentor can get an old file back).
 - 1.x's docs are in [docs/history](docs/history/).
 
 ## What's in this repository
@@ -48,7 +48,7 @@ Nothing to sign in to, and no server to run. (Before 2.0 CAD Hub also shared the
 | Folder | What it is |
 |---|---|
 | `src/JocoRobos.Cad/` | The SOLIDWORKS add-in (C#, .NET Framework 4.8). `Addin.cs` holds the commands and FRCDesignLib inserts, `LocalFrc.cs`/`FrcRules.cs` FRCDesignLib and Onshape, `FrcLibraryPanel.cs`/`CadHubPane.cs` the panel, `AddinTools.cs`/`CadHubTools.cs`/`ToolPage.cs` the modeling tools, `UpdateFeed.cs`/`Updater.cs` updates. |
-| `server/` | The team server (Docker): the mentor page and the update feed. It still contains 1.x's robot sharing (Subversion, locks), which 2.0 doesn't use. |
+| `server/` | The update server (Docker): the update feed and the mentor page (publish an installer, choose mentors). |
 | `installer/` | Inno Setup script for the installer. |
 | `scripts/` | Windows PowerShell: build, build the installer, register a development copy. |
 | `tests/Addin.Tests/` | Add-in checks that run without SOLIDWORKS. |

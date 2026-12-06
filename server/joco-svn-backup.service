@@ -1,5 +1,5 @@
 [Unit]
-Description=Verified local backup of JOCO ROBOS SVN
+Description=Daily backup of the CAD Hub update server
 Requires=joco-svn.service
 After=joco-svn.service
 

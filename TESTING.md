@@ -47,7 +47,7 @@ Use a Windows PC with SOLIDWORKS 2026 and **the team installer** (built with `se
 
 | # | Do | Expect | ✓ |
 |---|---|---|---|
-| 4.1 | Publish a newer team installer on the mentor page (Add-in → Upload manually → Publish). Restart SOLIDWORKS | Offered once ("CAD Hub x is available…"); **No** leaves "CAD Hub x is available." and **Install update** in the panel | ☐ |
+| 4.1 | Publish a newer team installer on the mentor page (Add-in → Upload → Publish). Restart SOLIDWORKS | Offered once ("CAD Hub x is available…"); **No** leaves "CAD Hub x is available." and **Install update** in the panel | ☐ |
 | 4.2 | **Install update** → Yes, then close SOLIDWORKS | It installs and SOLIDWORKS reopens with the new version in the panel's footer | ☐ |
 | 4.3 | Tools → CAD Hub → **Install Add-in Update** | "CAD Hub x is the newest version." | ☐ |
 | 4.4 | Panel → **Diagnostics** | "✓ Diagnostics copied"; Explorer shows the file. It says "Onshape key built in: yes" and "Automatic updates: yes", and contains no key or code | ☐ |
