@@ -89,9 +89,11 @@ Backups land in `server/backups`. **Copy them to another computer too.** `server
 ## 7. Your first student
 
 1. They download and run the installer from [Releases](https://github.com/Imdad3456/joco-robos-cad/releases/latest). Windows warns about an unknown publisher: **More info → Run anyway**.
-2. They start SOLIDWORKS. It asks for the **team server**: they type `cad.yourteam.org`.
-3. They click **Sign in with Discord** and approve it in the browser. (They need to be in your team's Discord server.)
-4. **Open Robot**. They're in. The mentor page's **Accounts** tab lists them.
+2. They start SOLIDWORKS. Nothing asks them to sign in: the tools and the Library tab work on their own.
+3. They click **Open Robot**. It asks for the **team server** (they type `cad.yourteam.org`), then **Sign in with Discord** in the browser. (They need to be in your team's Discord server.)
+4. The robot downloads and opens. They're in. The mentor page's **Accounts** tab lists them.
+
+**FRCDesignLib and updates without signing in** need your own build of the installer, with your Onshape key and an update code in it: see [docs/DEVELOPING.md](DEVELOPING.md#the-teams-installer-onshape-key-and-update-code). Hand that installer to your students yourself; never post it publicly.
 
 On school PCs, IT can preset the server for every Windows user: registry value `Server` (string, `https://cad.yourteam.org/`) under `HKEY_LOCAL_MACHINE\Software\JOCO ROBOS\CAD`.
 

@@ -232,6 +232,15 @@ check('not newer' in publish('JOCO-ROBOS-CAD-Setup-0.5.9.exe', exe), 'older vers
 check('required update' in publish('JOCO-ROBOS-CAD-Setup-0.10.0.exe', exe, required=True), 'publish required 0.10.0 (numeric compare)')
 check(json.loads(req('/catalog.json', *U)[2])['addin']['required'], 'required in catalog')
 s, loc = post('/admin/addin', {'action': 'addin-required'}); check('now optional' in loc, 'toggle required')
+# Updates for computers that never sign in: only the installer's "team" account, and it reaches nothing else.
+T = ('team', 'teamcode123')
+s, _, b = req('/team-updates/latest.json', *T)
+check(s == 200 and json.loads(b)['version'] == '0.10.0' and not json.loads(b)['required'], 'team feed offers the newest release, required flag in step: %s %s' % (s, b[:200]))
+team_raw = urllib.request.Request(BASE + '/team-updates/JOCO-ROBOS-CAD-Setup-0.10.0.exe'); team_raw.add_header('Authorization', 'Basic ' + base64.b64encode(b'team:teamcode123').decode())
+check(hashlib.sha256(urllib.request.urlopen(team_raw).read()).hexdigest() == json.loads(b)['sha256'], 'team feed download matches checksum')
+check(req('/team-updates/latest.json')[0] == 401 and req('/team-updates/latest.json', 'team', 'wrong')[0] == 401 and req('/team-updates/latest.json', *U)[0] == 401,
+      'team feed needs the team code (a student password is not it)')
+check(all(req(p, *T)[0] in (401, 403) for p in ('/catalog.json', '/svn/', '/admin', '/updates/JOCO-ROBOS-CAD-Setup-0.10.0.exe')), 'the team code opens nothing else')
 # GitHub staging account
 P = ('github-release', 'releasepass123')
 def stage(name, data, sha, user=P):

@@ -35,8 +35,18 @@ namespace JocoRobos.Cad
         [DllImport("advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CredWrite(ref Credential credential, uint flags);
+        [DllImport("advapi32.dll", EntryPoint = "CredDeleteW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CredDelete(string target, uint type, uint flags);
         [DllImport("advapi32.dll")]
         private static extern void CredFree(IntPtr credential);
+
+        /// <summary>Forgets the saved sign-in (Sign Out). Nothing saved is fine.</summary>
+        internal static void Delete()
+        {
+            if (!CredDelete(Target, 1, 0) && Marshal.GetLastWin32Error() != 1168)
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not update Windows Credential Manager.");
+        }
 
         internal static NetworkCredential Read()
         {

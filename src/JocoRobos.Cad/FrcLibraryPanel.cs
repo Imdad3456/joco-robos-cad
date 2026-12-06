@@ -36,6 +36,8 @@ namespace JocoRobos.Cad
         private readonly Timer debounce = new Timer { Interval = 300 };
         private readonly NumericUpDown copies = new NumericUpDown { Minimum = 1, Maximum = 20, Value = 1, Width = 52 };
         private string budgetNote = "";
+        // Not signed in: FRCDesignLib comes straight from Onshape to this computer (LocalFrc), not through the team server.
+        private bool local;
         private readonly Dictionary<string, Control> inputs = new Dictionary<string, Control>();
         // Tracked separately: Control.Visible reads false whenever the tab itself isn't on screen.
         private readonly HashSet<string> hidden = new HashSet<string>();
@@ -128,20 +130,28 @@ namespace JocoRobos.Cad
                 results.Items.Clear();
                 foreach (var item in found.Results) results.Items.Add(Row(item));
                 results.EndUpdate();
-                status.Text = (found.Results.Count == 0 ? "Search the team Library and FRCDesignLib…" : "⚡ The team's most-used parts (instant). Or search…") + budgetNote;
+                status.Text = (found.Results.Count == 0 ? (local ? "Search FRCDesignLib…" : "Search the team Library and FRCDesignLib…")
+                    : local ? "⚡ Parts you've used on this computer (instant). Or search…" : "⚡ The team's most-used parts (instant). Or search…") + budgetNote;
                 LoadSmallPictures(found.Results.Where(i => !pictures.Images.ContainsKey(i.Id)).ToList(), mine);
             });
         }
 
         private ListViewItem Row(FrcItem item)
         {
-            return new ListViewItem(new[] { (item.InLibrary ? "⚡ " : "") + item.Name, item.Vendor + " · " + item.Group + (item.InLibrary ? " · in the team Library" : "") })
+            return new ListViewItem(new[] { (item.InLibrary ? "⚡ " : "") + item.Name, item.Vendor + " · " + item.Group + (item.InLibrary ? (local ? " · on this computer" : " · in the team Library") : "") })
                 { Tag = item, ImageKey = pictures.Images.ContainsKey(item.Id) ? item.Id : "placeholder" };
         }
 
         // Onshape allows 2,500 API calls a year on free and education plans: say so when the team gets near the end.
         private void NoteBudget(FrcBudget budget)
         {
+            if (local)
+            {
+                // This computer's own daily limit on new parts (parts it already has are free).
+                budgetNote = budget == null || budget.Used < budget.Limit - 3 ? ""
+                    : "\n⚠ " + Math.Max(0, budget.Limit - budget.Used) + " new FRCDesignLib parts left today on this computer. ⚡ parts don't count.";
+                return;
+            }
             budgetNote = budget == null || budget.Limit <= 0 || budget.Used < budget.Limit * 0.8 ? ""
                 : "\n⚠ The team has used " + budget.Used + " of " + budget.Limit + " Onshape calls this year. Prefer ⚡ parts (already in the team Library).";
         }
@@ -176,11 +186,11 @@ namespace JocoRobos.Cad
             return bitmap;
         }
 
-        private void Background<T>(Func<FrcClient, T> work, Action<T> done, Action<Exception> failed = null)
+        private void Background<T>(Func<IFrcSource, T> work, Action<T> done, Action<Exception> failed = null)
         {
             var credential = login();
-            if (credential == null) { status.Text = "Sign in first: click Open Robot."; return; }
-            var client = new FrcClient(credential);
+            local = credential == null || !TeamServer.IsSet;
+            IFrcSource client = local ? (IFrcSource)LocalFrc.Shared : new FrcClient(credential);
             Task.Run(() => work(client)).ContinueWith(task =>
             {
                 if (IsDisposed) return;
@@ -224,7 +234,7 @@ namespace JocoRobos.Cad
                 results.EndUpdate();
                 int total = found.Count + team.Count;
                 status.Text = total == 0 ? "Nothing found." : (team.Count > 0 ? team.Count + " in the team Library, " : "") + found.Count + " in FRCDesignLib" +
-                    (found.Count >= 40 ? " (showing 40; be more specific)" : "") + (found.Any(i => i.InLibrary) ? ". ⚡ = already in the team Library" : "") + budgetNote;
+                    (found.Count >= 40 ? " (showing 40; be more specific)" : "") + (found.Any(i => i.InLibrary) ? (local ? ". ⚡ = already on this computer" : ". ⚡ = already in the team Library") : "") + budgetNote;
                 LoadSmallPictures(found.Where(i => !pictures.Images.ContainsKey(i.Id)).ToList(), mine);
             }, error => { if (mine == generation) status.Text = (team.Count > 0 ? team.Count + " in the team Library. " : "") + "FRCDesignLib: " + (error?.Message ?? "search failed."); });
         }

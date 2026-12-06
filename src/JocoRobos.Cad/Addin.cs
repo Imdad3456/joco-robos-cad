@@ -70,7 +70,7 @@ namespace JocoRobos.Cad
         private const int GroupId = 591915; // New id: a fresh tab, without SOLIDWORKS' saved layout of the old one.
         private static readonly int[] OldGroupIds = { 591901, 591902, 591903, 591904, 591905, 591906, 591907, 591908, 591909, 591910, 591911, 591912, 591913, 591914 };
         // Bump when toolbar commands change so SOLIDWORKS rebuilds its cached layout.
-        private const int LayoutVersion = 591933;
+        private const int LayoutVersion = 591934;
         private SldWorks application;
         private CommandManager commands;
         private bool busy;
@@ -200,6 +200,7 @@ namespace JocoRobos.Cad
                 int lighten = Add(group, "Lighten Plate", "Pockets with ribs between the holes of a flat plate (select its face first), with the weight saved", nameof(LightenPlate), 28, both, 21);
                 group.AddSpacer2(-1, menu);
                 Add(group, "Sign In", "Sign in with Discord (or switch accounts)", nameof(SignIn), 4, menu, 5);
+                Add(group, "Sign Out", "Stop using the team server on this computer; the tools and the Library tab keep working", nameof(SignOut), 45, menu);
                 Add(group, "Test Connection", "Check your CAD account and connection", nameof(TestConnection), 5, menu, 6);
                 Add(group, "Check This Computer", "Checks the server, versions, the robot folder, your edits and the robot's references; says Healthy unless something needs fixing", nameof(CheckComputer), 24, menu);
                 Add(group, "Copy Diagnostics", "Copy a report (no passwords) to send a mentor when something's wrong", nameof(CopyDiagnostics), 21, menu);
@@ -355,11 +356,7 @@ namespace JocoRobos.Cad
             savedTimer.Tick += (s, e) => { savedTimer.Stop(); try { RefreshStatus(); } catch (Exception exception) { ErrorLog.Write("refresh after save", exception); } };
             flashTimer = new Timer { Interval = 15000 };
             flashTimer.Tick += (s, e) => { flashTimer.Stop(); flash = null; RenderStatus(); };
-            // Just installed and never signed in: team server, Discord sign-in, then straight on to downloading and opening the robot.
-            bool signedIn;
-            try { signedIn = CredentialStore.Read() != null; }
-            catch (Exception) { signedIn = true; }
-            if (!signedIn) OnUi("first sign-in", () => Execute(() => { if (GetLogin(true) != null) OnUi("first Open Robot", OpenRobot); }));
+            // Signing in is optional: nothing asks at startup. Open Robot (or any team command) signs in when it's first used.
             statusTimer = new Timer { Interval = 3 * 60 * 1000 };
             statusTimer.Tick += (s, e) => { try { RefreshStatus(); } catch (Exception exception) { ErrorLog.Write("status timer", exception); } };
             statusTimer.Start();
@@ -542,7 +539,7 @@ namespace JocoRobos.Cad
             try { login = CredentialStore.Read(); }
             catch (Exception) { login = null; }
             paneUser = login?.UserName;
-            if (login == null) { RenderStatus(); return; }
+            if (login == null) { CheckTeamUpdates(); RenderStatus(); return; }
             refreshing = true;
             var cached = DateTime.UtcNow - paneCatalogAt < TimeSpan.FromMinutes(10) ? paneCatalog : null;
             int year = SolidWorksYear; // SOLIDWORKS is only asked on its own thread.
@@ -605,6 +602,36 @@ namespace JocoRobos.Cad
                     }
                 });
             });
+        }
+
+        // Not signed in: ask the team server's update feed (see TeamUpdates) at most hourly, and offer a newer CAD Hub once per version
+        // per session, as the signed-in check does.
+        private DateTime teamUpdatesCheckedAt;
+        private bool checkingTeamUpdates;
+
+        private void CheckTeamUpdates()
+        {
+            if (!TeamUpdates.Available || checkingTeamUpdates || DateTime.UtcNow - teamUpdatesCheckedAt < TimeSpan.FromHours(1)) return;
+            checkingTeamUpdates = true;
+            teamUpdatesCheckedAt = DateTime.UtcNow;
+            Task.Run(() => TeamUpdates.Latest()).ContinueWith(task => OnUi("team update check", () =>
+            {
+                checkingTeamUpdates = false;
+                if (task.Status != TaskStatus.RanToCompletion)
+                {
+                    // Quietly: the server being down mustn't bother someone who never signed in. Tried again in an hour.
+                    ErrorLog.Write("team update check", task.Exception?.GetBaseException() ?? new Exception("cancelled"));
+                    return;
+                }
+                if (SignedIn) return; // Signed in meanwhile: the normal check owns the offer now.
+                offeredUpdate = Updater.Offer(task.Result, Updater.Current);
+                RenderStatus();
+                if (offeredUpdate != null && promptedVersion != offeredUpdate.Version && !busy)
+                {
+                    promptedVersion = offeredUpdate.Version;
+                    InstallUpdate();
+                }
+            }));
         }
 
         // A diagnostics report (already sanitized) to the mentor page's Diagnostics tab.
@@ -987,6 +1014,16 @@ namespace JocoRobos.Cad
 
         public void InstallUpdate()
         {
+            if (!SignedIn && TeamUpdates.Available)
+            {
+                Execute(() =>
+                {
+                    var offer = Updater.Offer(OperationDialog.Run("Checking for a newer CAD Hub…", TeamUpdates.Latest), Updater.Current);
+                    if (offer == null) { Message("CAD Hub " + Updater.Current + " is the newest version."); return; }
+                    InstallUpdate(TeamUpdates.Login, offer, TeamUpdates.Folder);
+                });
+                return;
+            }
             Execute(() =>
             {
                 var login = GetLogin(false);
@@ -997,14 +1034,14 @@ namespace JocoRobos.Cad
             });
         }
 
-        private void InstallUpdate(NetworkCredential login, Catalog.AddinRelease offer)
+        private void InstallUpdate(NetworkCredential login, Catalog.AddinRelease offer, Uri folder = null)
         {
             string question = "CAD Hub " + offer.Version + " is available (you have " + Updater.Current + ")." +
                 (offer.Required ? "\nMentors marked it required: new edits and inserts need it (you can still Submit your current work)." : "") +
                 "\n\nInstall it now? It downloads first; Windows then asks for permission. " +
                 "When you close SOLIDWORKS it installs and SOLIDWORKS reopens. Your files and locks are not touched.";
             if (MessageBox.Show(new SolidWorksWindow(), question, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            string installer = OperationDialog.Run("Downloading CAD Hub " + offer.Version + "…", () => Updater.Download(login, offer));
+            string installer = OperationDialog.Run("Downloading CAD Hub " + offer.Version + "…", () => Updater.Download(login, offer, folder));
             try { Updater.Launch(installer); }
             catch (System.ComponentModel.Win32Exception exception) when (exception.NativeErrorCode == 1223)
             {
@@ -1219,6 +1256,41 @@ namespace JocoRobos.Cad
         public void SignIn()
         {
             Execute(() => { if (GetLogin(true) != null) ShowFlash("✓ Signed in"); });
+        }
+
+        // Back to working on your own. Files this account has locked stay locked for the team, so they're named first.
+        public void SignOut()
+        {
+            Execute(() =>
+            {
+                NetworkCredential login;
+                try { login = CredentialStore.Read(); }
+                catch (Exception) { login = null; }
+                if (login == null) { Message("You're not signed in. CAD Hub's tools and the Library tab work without signing in."); return; }
+                List<string> work = null;
+                try
+                {
+                    work = OperationDialog.Run("Checking for files you're editing…", () =>
+                    {
+                        var found = new List<string>();
+                        foreach (var workspace in Catalog.Fetch(login).All) found.AddRange(new SvnWorkspace(login, workspace).LocalWork());
+                        return found;
+                    });
+                }
+                catch (InvalidOperationException exception) { ErrorLog.Write("sign out: checking work", exception); }
+                string question = work == null
+                    ? "CAD Hub couldn't reach the team server to check for files you're editing.\n\nSign out of " + login.UserName + " anyway?"
+                    : work.Count > 0
+                        ? "You're still editing these team files:\n\n" + String.Join("\n", work.Take(10).Select(Path.GetFileName)) + (work.Count > 10 ? "\n…" : "") +
+                          "\n\nThey stay locked to " + login.UserName + " until you sign in again and Submit or Release Edit. Sign out anyway?"
+                        : "Sign out of " + login.UserName + "? The tools and the Library tab keep working; Open Robot signs you in again.";
+                if (MessageBox.Show(new SolidWorksWindow(), question, Title, MessageBoxButtons.YesNo, work != null && work.Count == 0 ? MessageBoxIcon.Question : MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                CredentialStore.Delete();
+                ForgetServerState();
+                editRequests = new List<EditRequests.Request>();
+                RefreshStatus();
+                ShowFlash("Signed out. Working on your own.");
+            });
         }
 
         public void TestConnection()
@@ -1915,7 +1987,7 @@ namespace JocoRobos.Cad
         // Clear evidence the student is editing a read-only team part or drawing: lock it now, the same as clicking Edit.
         private void OfferLock(ModelDoc2 doc)
         {
-            if (application == null) return;
+            if (application == null || !SignedIn) return; // Working on your own: never a sign-in prompt for editing a file.
             // Busy (a command, the Submit window's checks, an automatic update): ask as soon as it's done, not never.
             if (busy)
             {
@@ -2467,6 +2539,7 @@ namespace JocoRobos.Cad
         // then copy it into the robot and insert it like any Library part.
         private void InsertFromFrcDesign(FrcItem item, Dictionary<string, string> configuration)
         {
+            if (!SignedIn) { Execute(() => InsertFromFrcDesignLocally(item, configuration)); return; }
             Execute(() =>
             {
                 var login = GetLogin(false);
@@ -2508,6 +2581,45 @@ namespace JocoRobos.Cad
             });
         }
 
+        /// <summary>Signed in to the team server on this computer: the Library tab, imports and updates go through it.</summary>
+        private static bool SignedIn
+        {
+            get
+            {
+                try { return TeamServer.IsSet && CredentialStore.Read() != null; }
+                catch (Exception) { return true; } // Unreadable: treat as signed in, so the team path explains what's wrong.
+            }
+        }
+
+        // Not signed in: FRCDesignLib straight from Onshape (LocalFrc), saved under Documents\CAD Hub, inserted into the open
+        // assembly when it can be changed, otherwise opened on its own.
+        private void InsertFromFrcDesignLocally(FrcItem item, Dictionary<string, string> configuration)
+        {
+            var plan = OperationDialog.Run("Checking " + item.Name + "…", () => LocalFrc.Shared.Plan(item.Id, configuration));
+            if (!File.Exists(plan.Path))
+            {
+                string staging = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+                    "JocoRobos.Cad", "imports", plan.Fingerprint, "export.x_t");
+                OperationDialog.Run("Getting " + plan.Name + " from FRCDesignLib (first time only)…", () => { LocalFrc.Shared.Export(plan, staging); return true; });
+                SaveNeutralAsPart(staging, plan.Path, plan.Name);
+            }
+            LocalFrc.Remember(plan);
+            var doc = application.ActiveDoc as ModelDoc2;
+            var assembly = doc != null && doc.GetType() == (int)swDocumentTypes_e.swDocASSEMBLY && !doc.IsOpenedReadOnly() ? doc : null;
+            int copies = nextCopies;
+            nextCopies = 1;
+            if (assembly != null)
+            {
+                for (int i = 0; i < copies; i++) AddToAssembly(assembly, plan.Path, "", i * 0.05);
+                ShowFlash("✓ Inserted " + (copies > 1 ? copies + "× " : "") + plan.Name + ". Mate it and save.");
+                return;
+            }
+            int errors = 0, warnings = 0;
+            if (application.OpenDoc6(plan.Path, (int)swDocumentTypes_e.swDocPART, (int)swOpenDocOptions_e.swOpenDocOptions_Silent, "", ref errors, ref warnings) == null)
+                throw new InvalidOperationException(plan.Name + " is saved at\n" + plan.Path + "\nbut SOLIDWORKS couldn't open it (error " + errors + "). Open it from there.");
+            ShowFlash("✓ " + plan.Name + " is open (saved in Documents\\CAD Hub\\FRCDesignLib). Open an assembly first to insert it straight in.");
+        }
+
         // Self-healing: the server-assigned Library path is ours for this reservation, so anything left there
         // by an earlier failed attempt is our own import artifact and safe to clear. A copy already committed
         // to the Library is simply used.
@@ -2525,34 +2637,7 @@ namespace JocoRobos.Cad
             try
             {
                 OperationDialog.Run("Preparing " + claim.Name + " for the team (first time only)…", () => { client.Download(claim, staging); return true; });
-                int errors = 0;
-                // Without 3D Interconnect: a linked import keeps pointing at export.x_t, a file only this computer has.
-                // Teammates' SOLIDWORKS would go looking for it (and can hang doing so); a plain import is self-contained.
-                int interconnect = (int)swUserPreferenceToggle_e.swMultiCAD_Enable3DInterconnect;
-                bool wasLinking = application.GetUserPreferenceToggle(interconnect);
-                ModelDoc2 imported;
-                application.SetUserPreferenceToggle(interconnect, false);
-                try { imported = application.LoadFile4(staging, "r", null, ref errors) as ModelDoc2; }
-                finally { application.SetUserPreferenceToggle(interconnect, wasLinking); }
-                if (imported == null)
-                    throw new InvalidOperationException("SOLIDWORKS could not open the downloaded " + claim.Name + " (error " + errors + "). Nothing was inserted.");
-                try
-                {
-                    if (imported.GetType() != (int)swDocumentTypes_e.swDocPART)
-                        throw new InvalidOperationException(claim.Name + " came in as an assembly, which isn't supported yet. Nothing was inserted.");
-                    Directory.CreateDirectory(Path.GetDirectoryName(libraryFile));
-                    int saveErrors = 0, warnings = 0;
-                    bool saved = imported.Extension.SaveAs3(libraryFile, (int)swSaveAsVersion_e.swSaveAsCurrentVersion,
-                        (int)swSaveAsOptions_e.swSaveAsOptions_Silent, null, null, ref saveErrors, ref warnings) && File.Exists(libraryFile);
-                    if (!saved) throw new InvalidOperationException("Could not save " + claim.Name + " as a SOLIDWORKS part (error " + saveErrors + "). Nothing was inserted.");
-                }
-                finally
-                {
-                    application.CloseDoc(imported.GetTitle());
-                }
-                // The download isn't needed once the part is saved natively.
-                try { Directory.Delete(Path.GetDirectoryName(staging), true); }
-                catch (Exception exception) { ErrorLog.Write("import cleanup", exception); }
+                SaveNeutralAsPart(staging, libraryFile, claim.Name);
                 var newItem = new SubmitItem { Kind = SubmitKind.New, Path = libraryFile, Workspace = library };
                 OperationDialog.Run("Adding " + claim.Name + " to the team Library…", () => SvnWorkspace.Exclusive(() =>
                     svn.Submit(new List<SubmitItem> { newItem }, "Import " + claim.Name + " from FRCDesignLib (" + item.Vendor + ")")));
@@ -2576,6 +2661,39 @@ namespace JocoRobos.Cad
                 throw;
             }
             FinishImport(client, claim);
+        }
+
+        // Opens a downloaded Parasolid and saves it as a SOLIDWORKS part at target, then deletes the download's folder.
+        private void SaveNeutralAsPart(string staging, string target, string name)
+        {
+            int errors = 0;
+            // Without 3D Interconnect: a linked import keeps pointing at export.x_t, a file only this computer has.
+            // Teammates' SOLIDWORKS would go looking for it (and can hang doing so); a plain import is self-contained.
+            int interconnect = (int)swUserPreferenceToggle_e.swMultiCAD_Enable3DInterconnect;
+            bool wasLinking = application.GetUserPreferenceToggle(interconnect);
+            ModelDoc2 imported;
+            application.SetUserPreferenceToggle(interconnect, false);
+            try { imported = application.LoadFile4(staging, "r", null, ref errors) as ModelDoc2; }
+            finally { application.SetUserPreferenceToggle(interconnect, wasLinking); }
+            if (imported == null)
+                throw new InvalidOperationException("SOLIDWORKS could not open the downloaded " + name + " (error " + errors + "). Nothing was inserted.");
+            try
+            {
+                if (imported.GetType() != (int)swDocumentTypes_e.swDocPART)
+                    throw new InvalidOperationException(name + " came in as an assembly, which isn't supported yet. Nothing was inserted.");
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                int saveErrors = 0, warnings = 0;
+                bool saved = imported.Extension.SaveAs3(target, (int)swSaveAsVersion_e.swSaveAsCurrentVersion,
+                    (int)swSaveAsOptions_e.swSaveAsOptions_Silent, null, null, ref saveErrors, ref warnings) && File.Exists(target);
+                if (!saved) throw new InvalidOperationException("Could not save " + name + " as a SOLIDWORKS part (error " + saveErrors + "). Nothing was inserted.");
+            }
+            finally
+            {
+                application.CloseDoc(imported.GetTitle());
+            }
+            // The download isn't needed once the part is saved natively.
+            try { Directory.Delete(Path.GetDirectoryName(staging), true); }
+            catch (Exception exception) { ErrorLog.Write("import cleanup", exception); }
         }
 
         // Marks the import done. If this fails, the server notices the committed file on the next request by itself.

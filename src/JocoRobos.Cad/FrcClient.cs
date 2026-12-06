@@ -147,11 +147,19 @@ namespace JocoRobos.Cad
         [DataMember(Name = "budget")] public FrcBudget Budget { get; set; }
     }
 
+    /// <summary>What the Library tab reads FRCDesignLib through: the team server (signed in) or this computer (LocalFrc).</summary>
+    internal interface IFrcSource
+    {
+        FrcSearch SearchWithBudget(string query);
+        FrcItem Details(string id);
+        byte[] Thumbnail(string id, bool large);
+    }
+
     /// <summary>
-    /// The add-in's only link to FRCDesignLib: the JOCO server's adapter. No Onshape IDs or keys ever reach this side.
+    /// The add-in's link to FRCDesignLib through the JOCO server's adapter (signed in; LocalFrc otherwise). No Onshape IDs or keys ever reach this side.
     /// Safe to call from background threads.
     /// </summary>
-    internal sealed class FrcClient
+    internal sealed class FrcClient : IFrcSource
     {
         private readonly NetworkCredential login;
         internal FrcClient(NetworkCredential login) { this.login = login; }
@@ -167,20 +175,20 @@ namespace JocoRobos.Cad
         }
 
         /// <summary>Results (nothing typed: the team's most-used parts) and how much of the yearly Onshape allowance is used.</summary>
-        internal FrcSearch SearchWithBudget(string query)
+        public FrcSearch SearchWithBudget(string query)
         {
             var found = Read<FrcSearch>(Send("GET", "search?q=" + Uri.EscapeDataString(query ?? ""), null));
             if (found.Results == null) found.Results = new List<FrcItem>();
             return found;
         }
 
-        internal FrcItem Details(string id)
+        public FrcItem Details(string id)
         {
             return Read<FrcItem>(Send("GET", "item/" + Uri.EscapeDataString(id), null));
         }
 
         /// <summary>Small (70x40) or large (300x300) picture, cached on disk for two weeks.</summary>
-        internal byte[] Thumbnail(string id, bool large)
+        public byte[] Thumbnail(string id, bool large)
         {
             string size = large ? "300x300" : "70x40";
             string cache = Path.Combine(CacheFolder, System.Text.RegularExpressions.Regex.Replace(id, "[^A-Za-z0-9-]", "_") + "-" + size + ".img");

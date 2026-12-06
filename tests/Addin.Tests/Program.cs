@@ -54,6 +54,7 @@ static class Program
         // Never the real C:\JOCO-ROBOS: resolving it creates the folder and claims it for this Windows user.
         WorkspaceInfo.TestBaseFolder = Path.Combine(Path.GetTempPath(), "joco-tests-robots");
         TeamServer.Use(new Uri(TeamServer.Original)); // The fixtures below are Team 5919's server.
+        FrcRulesTests.Run(Check);
         string temp = Path.Combine(Path.GetTempPath(), "joco-policy-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         try

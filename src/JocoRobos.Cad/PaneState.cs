@@ -180,8 +180,9 @@ namespace JocoRobos.Cad
             var now = DateTime.Now;
             if (user == null)
             {
-                state.Sync = "Not set up yet";
-                state.SyncNote = "Open Robot signs you in (or sets up your account with a mentor's code) and downloads the robot.";
+                // Signing in is optional: the modeling tools, FRCDesignLib and the rest work without it.
+                state.Sync = "Working on your own";
+                state.SyncNote = "Tools and the Library tab work without signing in. To work on the team's robot, click Open Robot: it signs you in with Discord and downloads it.";
                 state.ShowOpen = true;
                 return state;
             }

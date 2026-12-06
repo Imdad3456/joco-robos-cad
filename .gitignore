@@ -16,3 +16,6 @@ server/backups/
 *.token
 lib/solidworks/*.dll
 build-files/
+# The team installer's Onshape key and update code (scripts/Build.ps1). Never commit these.
+secrets/
+src/JocoRobos.Cad/Generated/

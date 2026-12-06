@@ -10,6 +10,7 @@
     <Compile Include="../../src/JocoRobos.Cad/Catalog.cs" Link="Catalog.cs" />
     <Compile Include="../../src/JocoRobos.Cad/Updater.cs" Link="Updater.cs" />
     <Compile Include="../../src/JocoRobos.Cad/FrcClient.cs" Link="FrcClient.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/FrcRules.cs" Link="FrcRules.cs" />
     <Compile Include="../../src/JocoRobos.Cad/SubmitCheck.cs" Link="SubmitCheck.cs" />
     <Compile Include="../../src/JocoRobos.Cad/PaneState.cs" Link="PaneState.cs" />
     <Compile Include="../../src/JocoRobos.Cad/Diagnostics.cs" Link="Diagnostics.cs" />

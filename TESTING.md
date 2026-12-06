@@ -265,3 +265,17 @@ Send this list to Claude; each problem gets fixed and you retest just that step.
 | 3g.4 | A | Click an existing 1.125" hole's edge → 1/2" grid, 2" square | 20 holes on the grid around it, none breaking into the hole | ☐ |
 | 3g.5 | A | Custom bolt circle: 3 holes on 1.5" | The panel shows it; ✓ cuts it | ☐ |
 
+
+## 3h. Working on your own (1.17, a Windows user that has never signed in, with the team's installer)
+
+| # | Who | Do | Expect | ✓ |
+|---|---|---|---|---|
+| 3h.1 | B | Install the team's installer (built with `secrets\build.env`), start SOLIDWORKS | No sign-in or server window. The panel says "Working on your own" with **Open Robot** | ☐ |
+| 3h.2 | B | Spur Gear, Lighten Plate, Belt and Chain, Parts List on any assembly | All work, no sign-in asked | ☐ |
+| 3h.3 | B | Library tab → search "hex shaft" → pick one, set Length 7.5 → **Insert** with a part open | "Getting … from FRCDesignLib (first time only)", then it opens; the file is in `Documents\CAD Hub\FRCDesignLib\…` with "Length 7.5in" in its name | ☐ |
+| 3h.4 | B | Open a new assembly (saved anywhere), insert the same shaft and length again | Inserted at once (no "Getting…"); the result shows ⚡ "on this computer" | ☐ |
+| 3h.5 | B | Insert a FRCDesignLib *assembly* (a motor) into that assembly | It comes in as one part after a short wait | ☐ |
+| 3h.6 | A | Publish a newer installer on the mentor page and **Release to students**. B: restart SOLIDWORKS | B is offered the update without signing in, and it installs | ☐ |
+| 3h.7 | B | **Open Robot** | Asks for the server, then Discord; the robot downloads. The Library tab now shows the team Library again | ☐ |
+| 3h.8 | B | **Edit** a part, then **Tools → CAD Hub → Sign Out** | Warns that the part stays locked to B and names it. **No** keeps B signed in | ☐ |
+| 3h.9 | B | Release Edit, then Sign Out → **Yes** | "Signed out. Working on your own." The panel is back to 3h.1; the tools and Library tab still work | ☐ |

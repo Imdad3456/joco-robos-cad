@@ -13,7 +13,7 @@ Everyone keeps a full copy of the robot on their own computer (fast). The team s
 ## For students
 
 1. **Install:** download the newest `JOCO-ROBOS-CAD-Setup-x.y.z.exe` from [Releases](https://github.com/Imdad3456/joco-robos-cad/releases/latest) and run it. Windows warns about an unknown publisher; click **More info → Run anyway**.
-2. **Sign in:** start SOLIDWORKS and type your team's server address (your mentor tells you; Team 5919: `cad.team5919.org`). Click **Sign in with Discord** and approve it in your browser. You need to be in the team's Discord server; your CAD username is your Discord username. Each computer remembers it.
+2. **Sign in only if you want to:** the modeling tools, the Library tab (FRCDesignLib parts) and updates work without signing in, and nothing asks you to at startup. To work on the team's robot, click **Open Robot**: it asks for the team's server address (your mentor tells you; Team 5919: `cad.team5919.org`), then **Sign in with Discord** in your browser. You need to be in the team's Discord server; your CAD username is your Discord username. Each computer remembers it. **Tools → CAD Hub → Sign Out** goes back to working on your own.
 3. **Daily work:**
    - **Open Robot** gets teammates' latest work and opens the robot. Everything is read-only until you change it.
    - **Just start CADing, and press Ctrl+S.** Saving a team file locks it for you first (opening a feature or sketch to edit locks it right away), and saves the team's own file: no Save As window, no duplicates. If a teammate is editing it, you're told right away, and **Ask … for it** lets them know you're waiting. **Edit** still locks a file (or the selected part) any time.

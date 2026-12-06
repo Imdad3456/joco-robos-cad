@@ -155,6 +155,13 @@ def publish(state):
         'standards': standards(state),
     }
     write_atomic(CATALOG, json.dumps(catalog, indent=2) + '\n', 0o644)
+    # The newest published installer for computers that never sign in (team-updates/, behind the installer's own "team"
+    # account; see svn.conf). Just the release, nothing about seasons or people.
+    latest = os.path.join(UPDATES, 'latest.json')
+    if state.get('addin'):
+        write_atomic(latest, json.dumps(state['addin'], indent=2) + '\n', 0o644)
+    elif os.path.exists(latest):
+        os.remove(latest)
 
 
 DEFAULT_FITS = {'easy': 0.0035, 'normal': 0.0015, 'press': 0.0005}
