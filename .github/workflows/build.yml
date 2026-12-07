@@ -1,13 +1,14 @@
 # What this does, in plain words:
-#   Every push:  build the server container and run its tests (mentor page, APIs, lock rules, backups),
-#                run the add-in's unit tests, and build the student installer (downloadable under Artifacts).
-#   A v* tag:    also publish a GitHub Release with the installer and stage it on cad.team5919.org,
-#                where a mentor clicks "Release to students". Nothing reaches students automatically.
-# Secrets used: JOCO_PUBLISH_PASSWORD (the upload-only github-release account) and SOLIDWORKS_FILES_KEY (read-only
-# deploy key for the private repository holding SOLIDWORKS' API files). Optional, for the team's own installer:
-# ONSHAPE_ACCESS_KEY / ONSHAPE_SECRET_KEY (FRCDesignLib without signing in) and JOCO_UPDATE_CODE (updates without signing in).
-# They end up inside the installer, so a build that has them is a team build: it goes only to the CAD server, never to the
-# public GitHub Release or the run's downloadable artifacts.
+#   Every push:  build the server container and run its tests (mentor page, update feed, backups), run the add-in's unit
+#                tests, and build the installer (without the team's key: downloadable under Artifacts, for checking only).
+#   A v* tag:    with the team's secrets set, build the team installer and stage it on cad.team5919.org, where a mentor
+#                clicks "Release to students". Nothing reaches students automatically, and there's no public release
+#                (since 2.0 the installer is the team's own).
+# Secrets used: SOLIDWORKS_FILES_KEY (read-only deploy key for the private repository holding SOLIDWORKS' API files),
+# JOCO_PUBLISH_PASSWORD (the upload-only github-release account), and for the team installer ONSHAPE_ACCESS_KEY /
+# ONSHAPE_SECRET_KEY (FRCDesignLib) and JOCO_UPDATE_CODE (updates). Those three end up inside the installer, so a build that
+# has them goes only to the CAD server, never to the run's downloadable artifacts. A build without them is never staged:
+# releasing it would take FRCDesignLib and updates away from students.
 name: Build and test
 
 on:
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write  # attach installers to releases for v* tags
+  contents: read
 
 jobs:
   server:
@@ -121,19 +122,12 @@ jobs:
           retention-days: 30
       - name: Team build stays off GitHub
         if: steps.sw.outputs.found == 'true' && env.TEAM_BUILD == 'true'
-        run: echo "::notice::This installer has the team's Onshape key or update code, so it isn't attached to a GitHub Release or kept as an artifact. It's only staged on the CAD server."
-      - name: Publish GitHub release
+        run: echo "::notice::This installer has the team's Onshape key or update code, so it isn't kept as an artifact. On a v* tag it's staged on the CAD server."
+      - name: No team secrets, nothing staged
         if: steps.sw.outputs.found == 'true' && startsWith(github.ref, 'refs/tags/v') && env.TEAM_BUILD != 'true'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $exe = Get-ChildItem installer/Output/*.exe | Select-Object -First 1
-          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          gh release create $env:GITHUB_REF_NAME $exe.FullName --title "JOCO ROBOS CAD $env:GITHUB_REF_NAME" `
-            --notes "New students: download $($exe.Name) and run it. Mentors on any team's server: upload it on your mentor page → Add-in with this SHA-256, then Release to students.`n`nSHA-256: $hash"
+        run: echo "::warning::No ONSHAPE_ACCESS_KEY / JOCO_UPDATE_CODE secrets, so this installer has no key and wasn't staged. Build the team installer locally (scripts/Build-Installer.ps1 with secrets/build.env) and upload it on the mentor page."
       - name: Stage installer on the CAD server for mentor release
-        if: steps.sw.outputs.found == 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.sw.outputs.found == 'true' && startsWith(github.ref, 'refs/tags/v') && env.TEAM_BUILD == 'true'
         shell: pwsh
         env:
           JOCO_PUBLISH_PASSWORD: ${{ secrets.JOCO_PUBLISH_PASSWORD }}

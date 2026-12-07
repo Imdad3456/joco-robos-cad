@@ -270,7 +270,7 @@ namespace JocoRobos.Cad
             Remember();
             if (!tool.AnyDocument && doc.IsOpenedReadOnly())
             {
-                report("✗ " + doc.GetTitle() + " is read-only: click Edit on it first, then " + tool.Title + " again (your settings are remembered).");
+                report("✗ " + doc.GetTitle() + " is read-only: save a copy of it (File → Save As), then " + tool.Title + " again (your settings are remembered).");
                 return;
             }
             try

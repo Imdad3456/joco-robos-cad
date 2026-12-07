@@ -16,8 +16,7 @@ namespace JocoRobos.Cad
     {
         private const double Meters = 0.0254; // SOLIDWORKS' API works in meters; CAD Hub's tools in inches.
 
-        // A new file (a gear) saved into the robot: like any new part, it goes to the team with the student's
-        // next Submit (where they can still uncheck it).
+        // A new part (a gear made from an assembly) saved where the assembly can find it.
         private void SaveNewFile(ModelDoc2 doc, string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -37,13 +36,13 @@ namespace JocoRobos.Cad
             {
                 int errors = 0, warnings = 0;
                 var doc = application.OpenDoc6(path, (int)swDocumentTypes_e.swDocPART, (int)swOpenDocOptions_e.swOpenDocOptions_Silent, configuration, ref errors, ref warnings);
-                if (doc == null) throw new InvalidOperationException(name + " is in the robot at\n" + path + "\nbut SOLIDWORKS couldn't open it (error " + errors + ").");
+                if (doc == null) throw new InvalidOperationException(name + " is saved at\n" + path + "\nbut SOLIDWORKS couldn't open it (error " + errors + ").");
                 doc.ShowConfiguration2(configuration);
-                ShowFlash("✓ " + name + " is open (90_COTS/Stock). Drag it into any assembly; it goes to the team with your next Submit.");
+                ShowFlash("✓ " + name + " is open (Documents\\CAD Hub\\Stock). Drag it into any assembly.");
                 return;
             }
             for (int i = 0; i < copies; i++) AddToAssembly(assemblyDoc, path, configuration, i * 0.05);
-            ShowFlash("✓ Inserted " + (copies > 1 ? copies + "× " : "") + name + ". Mate it, save, and Submit (the new part goes with it).");
+            ShowFlash("✓ Inserted " + (copies > 1 ? copies + "× " : "") + name + ". Mate it and save.");
         }
 
         // ---------- building stock geometry ----------
@@ -105,7 +104,7 @@ namespace JocoRobos.Cad
         // The add-in that's running, for CAD Hub features' Edit Feature (SOLIDWORKS creates those objects itself).
         internal static Addin Instance;
 
-        private TeamStandards Standards { get { return paneCatalog?.Standards ?? TeamStandards.Defaults; } }
+        private TeamStandards Standards { get { return TeamStandards.Defaults; } }
 
         internal static void EditFeature(SldWorks app, ModelDoc2 doc, Feature feature, CadHubTool tool, FeatureParams values)
         {
@@ -116,8 +115,8 @@ namespace JocoRobos.Cad
         }
 
         // Opens a tool's page in the PropertyManager (the left side panel). Parts (gear, sprocket…) in the open part, a new part when
-        // nothing is open, or a new part saved into the robot and inserted when an assembly is open; Lighten Plate on the open part;
-        // the calculators on any document. A read-only team part needs Edit first.
+        // nothing is open, or a new part saved under Documents\CAD Hub\Stock and inserted when an assembly is open; Lighten Plate on
+        // the open part; the calculators on any document.
         private void ShowTool(CadHubTool tool)
         {
             try
@@ -134,7 +133,7 @@ namespace JocoRobos.Cad
                     "Open the part first, then " + tool.Title + ".");
                 if (tool.MakesFeature && doc.GetType() == (int)swDocumentTypes_e.swDocASSEMBLY)
                 {
-                    // In an assembly: made in a new part, then saved into the robot and inserted.
+                    // In an assembly: made in a new part, then saved under Documents\CAD Hub\Stock and inserted.
                     var assembly = doc;
                     var part = NewPart();
                     var page = new ToolPage(application, part, tool, Standards, null, null, text => ShowFlash(text));
@@ -152,7 +151,8 @@ namespace JocoRobos.Cad
                     if (doc.GetType() != (int)swDocumentTypes_e.swDocPART && !(assembly && tool.WorksInAssembly))
                         throw new InvalidOperationException(tool.Title + (tool.WorksInAssembly ? " works in an assembly or a part." :
                             " works in a part. Open the part (right-click it → Open Part), then try again."));
-                    if (doc.IsOpenedReadOnly()) throw new InvalidOperationException("Click Edit on " + doc.GetTitle() + " first, so it can be changed.");
+                    if (doc.IsOpenedReadOnly()) throw new InvalidOperationException(doc.GetTitle() + " is open read-only, so it can't be changed. " +
+                        "Save a copy of it (File → Save As) and use the tool on the copy.");
                 }
                 new ToolPage(application, doc, tool, Standards, null, null, text => ShowFlash(text)).Show();
             }
@@ -171,40 +171,35 @@ namespace JocoRobos.Cad
         public void MakeShaft() { ShowTool(CadHubTool.Find("shaft")); }
         public void GearRatio() { ShowTool(CadHubTool.Find("ratio")); }
 
-        // From an assembly: the part made on its own page goes into the robot (90_COTS/Stock/<kind>), then into the assembly. An
-        // identical one a teammate already made is reused. It goes to the team with the student's next Submit, like any new part.
+        // Where parts the tools make from an assembly are kept: one shared folder, so an identical gear made again is reused.
+        internal static string StockFolder
+        {
+            get { return Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "CAD Hub", "Stock"); }
+        }
+
+        // From an assembly: the part made on its own page is saved under Documents\CAD Hub\Stock\<kind>, then inserted into the
+        // assembly. An identical one made before (same name, which spells out its numbers) is reused.
         private void FinishInAssembly(ModelDoc2 assemblyDoc, ModelDoc2 part, CadHubTool tool, FeatureParams values)
         {
             Execute(() =>
             {
-                var login = GetLogin(false);
-                if (login == null) return;
-                var catalog = LoadCatalog(login);
-                RequireCurrentAddin(login, catalog);
-                var robot = catalog.Robot;
-                var svn = new SvnWorkspace(login, robot);
-                if (robot.Archived || !svn.IsCheckedOut) throw new InvalidOperationException("Click Open Robot first, so the " + tool.Title.ToLowerInvariant() + " has a robot to go into. It's still open as a new part.");
-                // Never save an empty part into the robot: if SOLIDWORKS didn't keep the body, say so and leave the part open.
+                // Never save an empty part: if SOLIDWORKS didn't keep the body, say so and leave the part open.
                 var solids = ((PartDoc)part).GetBodies2((int)swBodyType_e.swSolidBody, true) as object[];
                 if (solids == null || solids.Length == 0)
-                    throw new InvalidOperationException("The " + tool.Title.ToLowerInvariant() + " came out empty, so it wasn't saved to the robot. It's still open as a new part; send a mentor the Diagnostics.");
+                    throw new InvalidOperationException("The " + tool.Title.ToLowerInvariant() + " came out empty, so it wasn't saved. It's still open as a new part; copy Diagnostics and send them to whoever helps you.");
                 string name = tool.PartName(values);
-                string path = Path.Combine(robot.Root, "90_COTS", "Stock", tool.Folder, name + ".SLDPRT");
+                string path = Path.Combine(StockFolder, tool.Folder, name + ".SLDPRT");
                 if (File.Exists(path)) application.CloseDoc(part.GetTitle());
                 else
                 {
-                    if (OperationDialog.Run("Checking the robot…", () => svn.OnServer(path)))
-                        throw new InvalidOperationException("A teammate already made " + name + ". Get their changes first (Close & Update in the panel), then insert again.");
                     ((PartDoc)part).SetMaterialPropertyName2("", "SOLIDWORKS Materials", "6061 Alloy");
                     part.Extension.CustomPropertyManager[""].Add3("Description", (int)swCustomInfoType_e.swCustomInfoText, name, (int)swCustomPropertyAddOption_e.swCustomPropertyReplaceValue);
                     SaveNewFile(part, path);
                 }
                 int error = 0;
                 application.ActivateDoc3(assemblyDoc.GetTitle(), false, (int)swRebuildOnActivation_e.swDontRebuildActiveDoc, ref error);
-                bool cancelled;
-                var target = InsertTarget(catalog, name, out cancelled);
-                if (cancelled) return;
-                DeliverConfigured(target, path, "Default", 1, name);
+                bool open = OpenDocuments().Any(d => ReferenceEquals(d, assemblyDoc));
+                DeliverConfigured(open && !assemblyDoc.IsOpenedReadOnly() ? assemblyDoc : null, path, "Default", 1, name);
             });
         }
 

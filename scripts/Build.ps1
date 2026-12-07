@@ -13,7 +13,7 @@ if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) {
     throw 'Install the Windows x64 .NET SDK on this developer PC and reopen PowerShell.'
 }
 
-# The team's installer carries an Onshape API key (FRCDesignLib without signing in) and the update feed's password. They come from
+# The team's installer carries an Onshape API key (FRCDesignLib) and the update feed's password. They come from
 # environment variables (CI secrets) or secrets\build.env (never committed), and go into Generated\BuildSecrets.g.cs (never committed).
 # Without them the build still works: those two features say what's missing.
 $names = 'ONSHAPE_ACCESS_KEY', 'ONSHAPE_SECRET_KEY', 'JOCO_UPDATE_CODE'
@@ -41,8 +41,8 @@ if ($set.Count -gt 0) {
         'namespace JocoRobos.Cad', '{', '    internal static partial class BuildSecrets', '    {', '        static BuildSecrets()', '        {') + $lines + @('        }', '    }', '}'))
 } elseif (Test-Path $generated) { Remove-Item $generated }
 $hasKey = $values['ONSHAPE_ACCESS_KEY'] -and $values['ONSHAPE_SECRET_KEY']
-Write-Host ('FRCDesignLib without signing in: ' + $(if ($hasKey) { 'Onshape key included' } else { 'no Onshape key (secrets\build.env)' }))
-Write-Host ('Updates without signing in: ' + $(if ($values['JOCO_UPDATE_CODE']) { 'update code included' } else { 'no update code (secrets\build.env)' }))
+Write-Host ('FRCDesignLib: ' + $(if ($hasKey) { 'Onshape key included' } else { 'no Onshape key (secrets\build.env)' }))
+Write-Host ('Automatic updates: ' + $(if ($values['JOCO_UPDATE_CODE']) { 'update code included' } else { 'no update code (secrets\build.env)' }))
 
 & dotnet build $project --configuration Release "-p:SolidWorksInteropDir=$SolidWorksInteropDir"
 if ($LASTEXITCODE -ne 0) { throw "Build failed: $LASTEXITCODE" }

@@ -79,7 +79,7 @@ namespace JocoRobos.Cad
         internal bool Team;
     }
 
-    /// <summary>The team's standards for CAD Hub's modeling tools (from the catalog), with defaults when mentors haven't set any.</summary>
+    /// <summary>The team's standards for CAD Hub's modeling tools (the defaults; 1.x read them from the team server).</summary>
     internal sealed class TeamStandards
     {
         internal double Easy = 0.0035, Normal = 0.0015, Press = 0.0005;

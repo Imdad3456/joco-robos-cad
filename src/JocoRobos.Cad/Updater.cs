@@ -41,7 +41,7 @@ namespace JocoRobos.Cad
         }
 
         /// <summary>The offered release when it is safe to download and newer than this add-in; otherwise null.</summary>
-        internal static Catalog.AddinRelease Offer(Catalog.AddinRelease release, Version current)
+        internal static AddinRelease Offer(AddinRelease release, Version current)
         {
             Version offered;
             if (release == null || release.File == null || release.Sha256 == null || !Version.TryParse(release.Version, out offered)) return null;
@@ -51,16 +51,15 @@ namespace JocoRobos.Cad
             return Normalize(offered) > Normalize(current) ? release : null;
         }
 
-        /// <summary>Downloads to the user's local app data and verifies the SHA-256 the server published.
-        /// source: where the server serves installers (updates/ for signed-in computers, team-updates/ otherwise).</summary>
-        internal static string Download(NetworkCredential login, Catalog.AddinRelease release, Uri source = null)
+        /// <summary>Downloads to the user's local app data from source (the update feed's folder) and verifies the SHA-256 the server published.</summary>
+        internal static string Download(NetworkCredential login, AddinRelease release, Uri source)
         {
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "JocoRobos.Cad", "updates");
             Directory.CreateDirectory(folder);
             string target = Path.Combine(folder, release.File);
             if (File.Exists(target) && Hash(target) == release.Sha256) return target;
             string partial = target + ".partial";
-            var request = (HttpWebRequest)WebRequest.Create(new Uri(source ?? new Uri(WorkspaceInfo.Server, "updates/"), Uri.EscapeDataString(release.File)));
+            var request = (HttpWebRequest)WebRequest.Create(new Uri(source, Uri.EscapeDataString(release.File)));
             request.Timeout = 30000;
             request.ReadWriteTimeout = 120000;
             request.AllowAutoRedirect = false;

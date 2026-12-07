@@ -1,4 +1,4 @@
-; CAD Hub student installer. Build with scripts\Build-Installer.ps1 on Windows.
+; CAD Hub installer. Build with scripts\Build-Installer.ps1 on Windows.
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -33,24 +33,25 @@ Source: "{#BuildDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\*.pdb"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#BuildDir}\Icons\*.png"; DestDir: "{app}\Icons"; Flags: ignoreversion
 Source: "cad-hub.ico"; DestDir: "{app}"; Flags: ignoreversion
-Source: "redist\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+
+[InstallDelete]
+; Left over from 1.x (team robot sharing used Subversion through SharpSvn).
+Type: files; Name: "{app}\SharpSvn*"
+Type: files; Name: "{app}\SharpPlink*"
 
 [Registry]
 ; SOLIDWORKS add-in entry. Default value 1 = load at startup for users who have not chosen otherwise.
 Root: HKLM; Subkey: "SOFTWARE\SolidWorks\Addins\{#AddinGuid}"; ValueType: dword; ValueName: ""; ValueData: 1; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\SolidWorks\Addins\{#AddinGuid}"; ValueType: string; ValueName: "Title"; ValueData: "CAD Hub"
-Root: HKLM; Subkey: "SOFTWARE\SolidWorks\Addins\{#AddinGuid}"; ValueType: string; ValueName: "Description"; ValueData: "Open Robot, Edit, Submit: team CAD with exclusive locks."
+Root: HKLM; Subkey: "SOFTWARE\SolidWorks\Addins\{#AddinGuid}"; ValueType: string; ValueName: "Description"; ValueData: "FRCDesignLib parts and FRC modeling tools (gears, sprockets, pulleys, shafts, Lighten Plate)."
 ; Start with SOLIDWORKS for the student who ran setup.
 Root: HKCU; Subkey: "Software\SolidWorks\AddInsStartup\{#AddinGuid}"; ValueType: dword; ValueName: ""; ValueData: 1; Flags: uninsdeletekey
-
-[Run]
-Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ runtime…"; Check: NeedsVcRedist; Flags: waituntilterminated
 
 [UninstallRun]
 Filename: "{dotnet4064}\RegAsm.exe"; Parameters: """{app}\JocoRobos.Cad.dll"" /unregister"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAddin"
 
 [Messages]
-FinishedLabel=CAD Hub is installed.%n%nStart SOLIDWORKS: it asks you to choose a username and password once, then a mentor gives you a code to finish. After that, click Open Robot on the CAD Hub tab.%n%nYour robot files will be in C:\JOCO-ROBOS. Updating or uninstalling never deletes them or your sign-in.
+FinishedLabel=CAD Hub is installed.%n%nStart SOLIDWORKS: the CAD Hub tab has the modeling tools, and the CAD Hub panel on the right finds FRCDesignLib parts. Nothing to sign in to.%n%nParts it brings in are saved in Documents\CAD Hub. Updating or uninstalling never deletes them.
 
 [Code]
 function SolidWorksRunning(): Boolean;
@@ -104,13 +105,6 @@ begin
         Result := False;
         Exit;
       end;
-end;
-
-function NeedsVcRedist(): Boolean;
-var
-  Installed: Cardinal;
-begin
-  Result := not (RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', Installed) and (Installed = 1));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

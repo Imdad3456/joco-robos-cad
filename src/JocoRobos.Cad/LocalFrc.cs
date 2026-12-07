@@ -18,7 +18,7 @@ namespace JocoRobos.Cad
     }
 
     /// <summary>
-    /// FRCDesignLib without the team server: the public catalog straight from app.frcdesign.org, and exports from Onshape signed
+    /// FRCDesignLib on this computer: the public catalog straight from app.frcdesign.org, and exports from Onshape signed
     /// with the key built into this installer (BuildSecrets). Parts are saved once per computer under Documents\CAD Hub, and
     /// every export counts against the key's yearly Onshape allowance, so this computer keeps its own daily limit.
     /// Safe to call from background threads.
@@ -48,7 +48,7 @@ namespace JocoRobos.Cad
 
         private static string Cache
         {
-            get { return Path.Combine(FrcClient.CacheFolder, "local"); }
+            get { return Path.Combine(FrcCache.Folder, "local"); }
         }
 
         // ---------- catalog ----------
@@ -198,7 +198,8 @@ namespace JocoRobos.Cad
             string fingerprint = FrcRules.Fingerprint(id, FrcRules.Str(FrcRules.Get(item, "microversionId")), configuration);
             string relative = FrcRules.LibraryPath(FrcRules.Str(FrcRules.Get(item, "name")), FrcRules.GroupName(item, Groups), parameters, configuration, fingerprint);
             string path = Path.GetFullPath(Path.Combine(Root, relative.Replace('/', '\\')));
-            WorkspacePolicy.RequireInside(Root, path);
+            if (!path.StartsWith(Root + "\\", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("FRCDesignLib named a file outside Documents\\CAD Hub: " + relative);
             return new LocalFrcPlan { Id = id, Name = FrcRules.Str(FrcRules.Get(item, "name")), Fingerprint = fingerprint, Path = path, Configuration = configuration };
         }
 
