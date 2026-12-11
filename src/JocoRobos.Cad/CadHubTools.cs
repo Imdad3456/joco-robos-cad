@@ -77,7 +77,7 @@ namespace JocoRobos.Cad
             var body = Build(application, p, preview);
             return body == null ? new List<Body2>() : new List<Body2> { body };
         }
-        /// <summary>Used from an assembly: the part's file name (without .SLDPRT) and its folder under Documents/CAD Hub/Stock.</summary>
+        /// <summary>Used from an assembly: the part's file name (without .SLDPRT) and its folder under 90_COTS/Stock.</summary>
         internal virtual string PartName(FeatureParams p) { return Title; }
         internal virtual string Folder { get { return Title + "s"; } }
 

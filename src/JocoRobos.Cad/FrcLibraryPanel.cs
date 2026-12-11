@@ -3,19 +3,23 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace JocoRobos.Cad
 {
     /// <summary>
-    /// The parts browser: search FRCDesignLib, pick the options, Insert. All network work (LocalFrc) runs in the background and is
-    /// marshalled back to this control; SOLIDWORKS calls happen only in the insert callback.
+    /// Library tab: every way of getting a part. One search covers the team Library and FRCDesignLib; downloaded files are
+    /// imported from the bottom of the tab. Insert with one click. All network work runs in the
+    /// background and is marshalled back to this control; SOLIDWORKS calls happen only in the insert callback.
     /// </summary>
     internal sealed class FrcLibraryPanel : UserControl
     {
-        private readonly Action<FrcItem, Dictionary<string, string>, int> insert;
-        private readonly IFrcSource source;
+        private readonly Func<NetworkCredential> login;
+        private readonly Action<FrcItem, Dictionary<string, string>> insert;
+        private readonly PaneActions actions;
+        private string selectedTeam;
         // Everything stretches with the task pane: results take the top half, details the bottom half.
         private const int Thumb = 72;
         private readonly TextBox search = new TextBox { Dock = DockStyle.Fill };
@@ -32,29 +36,27 @@ namespace JocoRobos.Cad
         private readonly Timer debounce = new Timer { Interval = 300 };
         private readonly NumericUpDown copies = new NumericUpDown { Minimum = 1, Maximum = 20, Value = 1, Width = 52 };
         private string budgetNote = "";
+        // Not signed in: FRCDesignLib comes straight from Onshape to this computer (LocalFrc), not through the team server.
+        private bool local;
         private readonly Dictionary<string, Control> inputs = new Dictionary<string, Control>();
         // Tracked separately: Control.Visible reads false whenever the tab itself isn't on screen.
         private readonly HashSet<string> hidden = new HashSet<string>();
         private FrcItem selected;
         private int generation;
 
-        /// <summary>insert: the part, its options, and how many copies.</summary>
-        internal FrcLibraryPanel(Action<FrcItem, Dictionary<string, string>, int> insert, IFrcSource source)
+        internal FrcLibraryPanel(PaneActions actions)
         {
-            this.insert = insert;
-            this.source = source;
+            this.actions = actions;
+            login = actions.Login;
+            insert = actions.InsertFrc;
             BackColor = SystemColors.Window;
             var heading = new Label { Text = "Find a part", AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont.FontFamily, 10f, FontStyle.Bold), Margin = new Padding(0, 4, 0, 2) };
-            var hint = new Label { Text = "Motors, bearings, gears, tube and more from FRCDesignLib. The first time this computer uses a part and size, it's " +
-                "downloaded from Onshape and saved in Documents\\CAD Hub\\FRCDesignLib; after that it's instant (⚡) and works offline.",
+            var hint = new Label { Text = "Team Library parts come first, then FRCDesignLib (motors, bearings, gears, tube…). The first time anyone uses an FRCDesignLib part and size, it's prepared for the team, which takes a little longer.",
                 AutoSize = true, ForeColor = SystemColors.GrayText, Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
-            var folder = new LinkLabel { Text = "Open the parts folder", AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
-            folder.LinkClicked += (s, e) =>
-            {
-                string path = System.IO.Path.Combine(LocalFrc.Root, "FRCDesignLib");
-                System.IO.Directory.CreateDirectory(path);
-                System.Diagnostics.Process.Start("explorer.exe", "\"" + path + "\"");
-            };
+            var browse = new LinkLabel { Text = "Browse the team Library folder…", AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
+            browse.LinkClicked += (s, e) => actions.BrowseTeam();
+            var import = new LinkLabel { Text = "Import a downloaded CAD file (McMaster, vendor site…)…", AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+            import.LinkClicked += (s, e) => actions.ImportDownloaded();
             // Insert and how many copies, side by side.
             var insertRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, AutoSize = true, Margin = new Padding(0) };
             insertRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -77,7 +79,9 @@ namespace JocoRobos.Cad
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             grid.Controls.Add(hint);
             grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            grid.Controls.Add(folder);
+            grid.Controls.Add(browse);
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            grid.Controls.Add(import);
 
             details.Controls.Add(picture);
             details.Controls.Add(title);
@@ -93,6 +97,8 @@ namespace JocoRobos.Cad
             results.SelectedIndexChanged += (s, e) => ShowSelected();
             insertButton.Click += (s, e) =>
             {
+                actions.SetCopies?.Invoke((int)copies.Value);
+                if (selectedTeam != null) { actions.InsertTeam(selectedTeam); return; }
                 if (selected == null) return;
                 // A mistyped length is caught here, next to the box, instead of after the server round trip.
                 foreach (Control holder in choices.Controls)
@@ -106,11 +112,10 @@ namespace JocoRobos.Cad
                     box.SelectAll();
                     return;
                 }
-                insert(selected, CurrentChoices(true), (int)copies.Value);
-                copies.Value = 1;
+                insert(selected, CurrentChoices(true));
             };
-            status.Text = "Search FRCDesignLib…";
-            // Before anything is typed: the parts this computer already has, ready to insert.
+            status.Text = "Search the team Library and FRCDesignLib…";
+            // Before anything is typed: the team's most-used parts, ready to insert.
             VisibleChanged += (s, e) => { if (Visible && search.Text.Trim().Length == 0 && results.Items.Count == 0) ShowPopular(); };
         }
 
@@ -125,22 +130,30 @@ namespace JocoRobos.Cad
                 results.Items.Clear();
                 foreach (var item in found.Results) results.Items.Add(Row(item));
                 results.EndUpdate();
-                status.Text = (found.Results.Count == 0 ? "Search FRCDesignLib…" : "⚡ Parts you've used on this computer (instant). Or search…") + budgetNote;
+                status.Text = (found.Results.Count == 0 ? (local ? "Search FRCDesignLib…" : "Search the team Library and FRCDesignLib…")
+                    : local ? "⚡ Parts you've used on this computer (instant). Or search…" : "⚡ The team's most-used parts (instant). Or search…") + budgetNote;
                 LoadSmallPictures(found.Results.Where(i => !pictures.Images.ContainsKey(i.Id)).ToList(), mine);
             });
         }
 
         private ListViewItem Row(FrcItem item)
         {
-            return new ListViewItem(new[] { (item.InLibrary ? "⚡ " : "") + item.Name, item.Vendor + " · " + item.Group + (item.InLibrary ? " · on this computer" : "") })
+            return new ListViewItem(new[] { (item.InLibrary ? "⚡ " : "") + item.Name, item.Vendor + " · " + item.Group + (item.InLibrary ? (local ? " · on this computer" : " · in the team Library") : "") })
                 { Tag = item, ImageKey = pictures.Images.ContainsKey(item.Id) ? item.Id : "placeholder" };
         }
 
-        // This computer's own daily limit on new parts (parts it already has are free): say so when it's nearly used up.
+        // Onshape allows 2,500 API calls a year on free and education plans: say so when the team gets near the end.
         private void NoteBudget(FrcBudget budget)
         {
-            budgetNote = budget == null || budget.Used < budget.Limit - 3 ? ""
-                : "\n⚠ " + Math.Max(0, budget.Limit - budget.Used) + " new FRCDesignLib parts left today on this computer. ⚡ parts don't count.";
+            if (local)
+            {
+                // This computer's own daily limit on new parts (parts it already has are free).
+                budgetNote = budget == null || budget.Used < budget.Limit - 3 ? ""
+                    : "\n⚠ " + Math.Max(0, budget.Limit - budget.Used) + " new FRCDesignLib parts left today on this computer. ⚡ parts don't count.";
+                return;
+            }
+            budgetNote = budget == null || budget.Limit <= 0 || budget.Used < budget.Limit * 0.8 ? ""
+                : "\n⚠ The team has used " + budget.Used + " of " + budget.Limit + " Onshape calls this year. Prefer ⚡ parts (already in the team Library).";
         }
 
         internal void FocusSearch()
@@ -175,7 +188,9 @@ namespace JocoRobos.Cad
 
         private void Background<T>(Func<IFrcSource, T> work, Action<T> done, Action<Exception> failed = null)
         {
-            var client = source;
+            var credential = login();
+            local = credential == null || !TeamServer.IsSet;
+            IFrcSource client = local ? (IFrcSource)LocalFrc.Shared : new FrcClient(credential);
             Task.Run(() => work(client)).ContinueWith(task =>
             {
                 if (IsDisposed) return;
@@ -198,19 +213,30 @@ namespace JocoRobos.Cad
             if (query.Length == 0) { results.Items.Clear(); ShowPopular(); return; }
             if (query.Length < 2) { results.Items.Clear(); status.Text = "Type at least 2 letters."; return; }
             status.Text = "Searching…";
+            // The team Library is local files: quick, and shown even when FRCDesignLib can't be reached.
+            List<string> team;
+            try { team = actions.SearchTeam(query); }
+            catch (Exception) { team = new List<string>(); }
+            results.BeginUpdate();
+            results.Items.Clear();
+            foreach (string path in team)
+                results.Items.Add(new ListViewItem(new[] { Path.GetFileNameWithoutExtension(path), "Team Library · " + Path.GetFileName(Path.GetDirectoryName(path)) })
+                    { Tag = path, ImageKey = "placeholder" });
+            results.EndUpdate();
             Background(client => client.SearchWithBudget(query), answer =>
             {
                 if (mine != generation) return; // A newer search is on its way.
                 NoteBudget(answer.Budget);
                 var found = answer.Results;
                 results.BeginUpdate();
-                results.Items.Clear();
+                foreach (var row in results.Items.Cast<ListViewItem>().Where(r => r.Tag is FrcItem).ToList()) results.Items.Remove(row);
                 foreach (var item in found) results.Items.Add(Row(item));
                 results.EndUpdate();
-                status.Text = found.Count == 0 ? "Nothing found." : found.Count + " in FRCDesignLib" +
-                    (found.Count >= 40 ? " (showing 40; be more specific)" : "") + (found.Any(i => i.InLibrary) ? ". ⚡ = already on this computer" : "") + budgetNote;
+                int total = found.Count + team.Count;
+                status.Text = total == 0 ? "Nothing found." : (team.Count > 0 ? team.Count + " in the team Library, " : "") + found.Count + " in FRCDesignLib" +
+                    (found.Count >= 40 ? " (showing 40; be more specific)" : "") + (found.Any(i => i.InLibrary) ? (local ? ". ⚡ = already on this computer" : ". ⚡ = already in the team Library") : "") + budgetNote;
                 LoadSmallPictures(found.Where(i => !pictures.Images.ContainsKey(i.Id)).ToList(), mine);
-            }, error => { if (mine == generation) { results.Items.Clear(); status.Text = "FRCDesignLib: " + (error?.Message ?? "search failed."); } });
+            }, error => { if (mine == generation) status.Text = (team.Count > 0 ? team.Count + " in the team Library. " : "") + "FRCDesignLib: " + (error?.Message ?? "search failed."); });
         }
 
         // One after another, so 40 results don't open 40 connections; stops if the student searches again.
@@ -236,6 +262,20 @@ namespace JocoRobos.Cad
         private void ShowSelected()
         {
             if (results.SelectedItems.Count == 0) return;
+            selectedTeam = results.SelectedItems[0].Tag as string;
+            if (selectedTeam != null)
+            {
+                // A team Library part: nothing to configure.
+                selected = null;
+                title.Text = Path.GetFileNameWithoutExtension(selectedTeam);
+                subtitle.Text = "Team Library · " + Path.GetFileName(Path.GetDirectoryName(selectedTeam));
+                choices.Controls.Clear();
+                inputs.Clear();
+                hidden.Clear();
+                picture.Image = null;
+                insertButton.Enabled = true;
+                return;
+            }
             var item = (FrcItem)results.SelectedItems[0].Tag;
             selected = null;
             insertButton.Enabled = false;

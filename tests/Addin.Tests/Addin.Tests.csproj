@@ -6,12 +6,26 @@
     <NoWarn>$(NoWarn);CA1416;SYSLIB0014</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/JocoRobos.Cad/UpdateFeed.cs" Link="UpdateFeed.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/WorkspacePolicy.cs" Link="WorkspacePolicy.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/Catalog.cs" Link="Catalog.cs" />
     <Compile Include="../../src/JocoRobos.Cad/Updater.cs" Link="Updater.cs" />
-    <Compile Include="../../src/JocoRobos.Cad/FrcItems.cs" Link="FrcItems.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/FrcClient.cs" Link="FrcClient.cs" />
     <Compile Include="../../src/JocoRobos.Cad/FrcRules.cs" Link="FrcRules.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/SubmitCheck.cs" Link="SubmitCheck.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/PaneState.cs" Link="PaneState.cs" />
     <Compile Include="../../src/JocoRobos.Cad/Diagnostics.cs" Link="Diagnostics.cs" />
-    <Compile Include="../../src/JocoRobos.Cad/BuildSecrets.cs" Link="BuildSecrets.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/RobotFiles.cs" Link="RobotFiles.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/TeamServer.cs" Link="TeamServer.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/CredentialStore.cs" Link="CredentialStore.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/EditRequests.cs" Link="EditRequests.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/Accounts.cs" Link="Accounts.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/DiscordSignIn.cs" Link="DiscordSignIn.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/PartsSheet.cs" Link="PartsSheet.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/WhereUsed.cs" Link="WhereUsed.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/HealthCheck.cs" Link="HealthCheck.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/Recovery.cs" Link="Recovery.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/SaveRules.cs" Link="SaveRules.cs" />
+    <Compile Include="../../src/JocoRobos.Cad/Timings.cs" Link="Timings.cs" />
     <Compile Include="../../src/JocoRobos.Cad/StockParts.cs" Link="StockParts.cs" />
     <Compile Include="../../src/JocoRobos.Cad/BeltChain.cs" Link="BeltChain.cs" />
     <Compile Include="../../src/JocoRobos.Cad/SpurGear.cs" Link="SpurGear.cs" />

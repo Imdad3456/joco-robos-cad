@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily CAD Hub update server backup
+Description=Daily JOCO ROBOS SVN backup
 
 [Timer]
 OnCalendar=daily

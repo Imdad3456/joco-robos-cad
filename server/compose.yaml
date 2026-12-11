@@ -1,7 +1,7 @@
 # One team's CAD Hub server with Docker Compose (see docs/SETUP.md). From this folder:
 #   cp team.env.example team.env   # then edit it
 #   docker compose up -d --build
-# Settings, the mentor list and published installers live in ./config next to this file: back it up (backup.sh does).
+# Repositories and settings live in ./data and ./config next to this file: back those up (backup.sh does).
 services:
   joco-svn:
     build: .
@@ -13,6 +13,7 @@ services:
     ports:
       - "127.0.0.1:8091:80"
     volumes:
+      - ./data:/var/lib/svn
       - ./config:/etc/joco
     env_file:
       - team.env

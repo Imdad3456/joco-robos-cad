@@ -13,7 +13,7 @@ namespace JocoRobos.Cad
 #pragma warning disable 0649 // Assigned only in the generated file.
         // Onshape API key for FRCDesignLib imports made without the team server.
         internal static string OnshapeAccessKey, OnshapeSecretKey;
-        // Password of the server's "team" update account (team-updates/): automatic updates.
+        // Password of the server's "team" update account (team-updates/): updates for computers that never sign in.
         internal static string UpdateCode;
 #pragma warning restore 0649
 
